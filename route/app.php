@@ -9,6 +9,7 @@
 // | Author: liu21st <liu21st@gmail.com>
 // +----------------------------------------------------------------------
 use app\middleware\AuthApi;
+use app\middleware\AuthMcp;
 use app\middleware\CheckLogin;
 use app\middleware\ViewOutput;
 use think\facade\Route;
@@ -31,6 +32,7 @@ Route::any('/dmtask/status', 'dmonitor/status');
 Route::any('/optimizeip/status', 'optimizeip/status');
 Route::get('/cron', 'system/cron');
 Route::any('/qqbot/webhook', 'qqbot/webhook');
+Route::any('/mcp', 'mcp/handle')->middleware(AuthMcp::class);
 
 Route::group(function () {
     Route::any('/', 'index/index');
@@ -87,7 +89,6 @@ Route::group(function () {
     Route::post('/domain/data', 'domain/domain_data');
     Route::post('/domain/op', 'domain/domain_op');
     Route::post('/domain/list', 'domain/domain_list');
-    Route::any('/domain/dnscheck', 'domain/dnscheck');
     Route::post('/domain/category/data', 'domain/category_data');
     Route::post('/domain/category/:action', 'domain/category_op');
     Route::get('/domain/category/list', 'domain/category_list');
