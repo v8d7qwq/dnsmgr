@@ -3,6 +3,7 @@
 namespace app\controller;
 
 use app\BaseController;
+use app\lib\mcp\MonitorKey;
 use think\facade\Db;
 use think\facade\View;
 use think\facade\Request;
@@ -19,7 +20,22 @@ class User extends BaseController
             $domains[] = $row['name'];
         }
         View::assign('domains', $domains);
+        View::assign('monitor_key', MonitorKey::exists());
         return view();
+    }
+
+    public function monitor_key()
+    {
+        if (!checkPermission(2)) return $this->alert('error', '无权限');
+        if (!checkRefererHost()) return json(['code' => -1, 'msg' => '请从用户管理页面操作']);
+        switch (input('post.act')) {
+            case 'create':
+                return json(['code' => 0, 'key' => MonitorKey::create()]);
+            case 'remove':
+                MonitorKey::remove();
+                return json(['code' => 0]);
+        }
+        return json(['code' => -1, 'msg' => '参数错误']);
     }
 
     public function user_data()

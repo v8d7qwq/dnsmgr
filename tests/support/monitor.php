@@ -9,6 +9,7 @@ class Store
     public array $tables = [];
     public array $dnsChanges = [];
     public array $messages = [];
+    public int $reads = 0;
 
     public function name($name): Query
     {
@@ -19,14 +20,35 @@ class Store
 class Query
 {
     private array $conditions = [];
+    private array $filters = [];
     private ?string $increment = null;
     private string $extra = '';
+    private bool $replace = false;
 
     public function __construct(private Store $store, private string $table) {}
 
-    public function where($field, $value): self
+    public function where($field, $value, $operand = null, $logic = 'AND'): self
     {
-        $this->conditions[preg_replace('/^.*\./', '', $field)] = $value;
+        $field = preg_replace('/^.*\./', '', $field);
+        if ($value === 'like' && $operand !== null) {
+            $like = fn($text, $pattern) => preg_match('/^' . str_replace('%', '.*', preg_quote($pattern, '/')) . '$/su', $text) === 1;
+            $this->filters[] = function ($row) use ($field, $operand, $logic, $like) {
+                $hits = count(array_filter((array)$operand, fn($pattern) => $like($row[$field], $pattern)));
+                return $logic === 'OR' ? $hits > 0 : $hits === count((array)$operand);
+            };
+            return $this;
+        }
+        if ($value === '>' && $operand !== null) {
+            $this->filters[] = fn($row) => $row[$field] > $operand;
+        } else {
+            $this->conditions[$field] = $value;
+        }
+        return $this;
+    }
+
+    public function whereIn($field, array $values): self
+    {
+        $this->filters[] = fn($row) => in_array($row[$field], $values, true);
         return $this;
     }
 
@@ -35,14 +57,28 @@ class Query
     public function field($field): self { return $this; }
     public function extra($extra): self { $this->extra = $extra; return $this; }
     public function inc($field): self { $this->increment = $field; return $this; }
+    public function order($field): self { return $this; }
+    public function limit($limit): self { return $this; }
+    public function replace(): self { $this->replace = true; return $this; }
 
     private function matches(array $row): bool
     {
         foreach ($this->conditions as $field => $value) {
             if (($row[$field] ?? null) != $value) return false;
         }
+        foreach ($this->filters as $filter) {
+            if (!$filter($row)) return false;
+        }
         return true;
     }
+
+    public function select(): array
+    {
+        $this->store->reads++;
+        return array_values(array_filter($this->store->tables[$this->table] ?? [], fn($row) => $this->matches($row)));
+    }
+
+    public function column($field, $key = null): array { return array_column($this->select(), $field, $key); }
 
     public function find(): ?array
     {
@@ -56,7 +92,9 @@ class Query
 
     public function insert(array $row): int
     {
-        if ($this->table === 'config') {
+        if ($this->replace) {
+            $this->where('key', $row['key'])->delete();
+        } elseif ($this->table === 'config') {
             foreach ($this->store->tables['config'] ?? [] as $existing) {
                 if ($existing['key'] === $row['key']) {
                     if ($this->extra === 'IGNORE') return 0;

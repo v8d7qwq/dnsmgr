@@ -12,6 +12,7 @@ use think\facade\Db;
  * actions 为 动作名 => 动作定义：
  *   desc      动作说明
  *   level     所需最低用户等级（1普通用户，2管理员），默认2
+ *   monitor   为true时只读监控密钥也可调用，默认不可
  *   call      [控制器类, 方法]
  *   route     路由参数，值以@开头表示取自同名参数，否则为常量
  *   defaults  参数默认值
@@ -53,6 +54,9 @@ class ToolRegistry
     {
         $tool = $this->tools[$name];
         $actions = $tool['actions'];
+        if (empty($this->availableActions($tool))) {
+            return ControllerInvoker::result(['code' => -1, 'msg' => '无权限'], true);
+        }
         $actionName = $args['action'] ?? null;
         if ($actionName === null && count($actions) == 1) {
             $actionName = array_key_first($actions);
@@ -61,7 +65,7 @@ class ToolRegistry
             return ControllerInvoker::result(['code' => -1, 'msg' => 'action 参数无效，可选值：' . implode(', ', array_keys($actions))], true);
         }
         $action = $actions[$actionName];
-        if (self::userLevel() < ($action['level'] ?? 2)) {
+        if (!self::allowed($action)) {
             return ControllerInvoker::result(['code' => -1, 'msg' => '无权限'], true);
         }
         unset($args['action']);
@@ -111,10 +115,15 @@ class ToolRegistry
 
     private function availableActions(array $tool): array
     {
-        $level = self::userLevel();
-        return array_filter($tool['actions'], function ($action) use ($level) {
-            return $level >= ($action['level'] ?? 2);
-        });
+        return array_filter($tool['actions'], [self::class, 'allowed']);
+    }
+
+    private static function allowed(array $action): bool
+    {
+        if (MonitorKey::active()) {
+            return ($action['monitor'] ?? false) === true;
+        }
+        return self::userLevel() >= ($action['level'] ?? 2);
     }
 
     private function buildSchema(array $tool, array $actions): array
