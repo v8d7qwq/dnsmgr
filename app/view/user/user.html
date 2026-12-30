@@ -111,6 +111,15 @@
 	  </table>
     </div>
   </div>
+  <div class="panel panel-default">
+    <div class="panel-heading"><h3 class="panel-title">只读监控密钥</h3></div>
+    <div class="panel-body">
+      <p>给外部监控系统用。只能通过 MCP 读取断线、恢复记录，以及被监控域名的改名、换 IP 记录；不能登录，不能修改任何设置。</p>
+      <p>状态：{if $monitor_key}<font color="green">已启用</font>{else/}<font color="grey">未启用</font>{/if}</p>
+      <a href="javascript:createMonitorKey()" class="btn btn-success btn-sm">{if $monitor_key}更换密钥{else/}生成密钥{/if}</a>
+      {if $monitor_key}<a href="javascript:removeMonitorKey()" class="btn btn-danger btn-sm">停用</a>{/if}
+    </div>
+  </div>
 </div>
 </div>
 {/block}
@@ -318,6 +327,44 @@ function delItem(id) {
 			}
 		}
 	  });
+	});
+}
+function monitorKey(act, done){
+	var ii = layer.load(2);
+	$.ajax({
+		type : 'POST',
+		url : '/user/monitorkey',
+		data : {act: act},
+		dataType : 'json',
+		success : function(data) {
+			layer.close(ii);
+			if(data.code == 0) done(data);
+			else layer.alert(data.msg, {icon: 2});
+		},
+		error : function() {
+			layer.close(ii);
+			layer.msg('服务器错误');
+		}
+	});
+}
+function createMonitorKey(){
+	var create = function(){
+		monitorKey('create', function(data){
+			var box = $('<div><p>密钥只显示这一次，请现在复制：</p><input type="text" class="form-control" readonly onclick="this.select()"></div>');
+			box.find('input').attr('value', data.key);
+			layer.alert(box.html(), {title: '只读监控密钥', closeBtn: 0}, function(){ window.location.reload(); });
+		});
+	};
+	if({if $monitor_key}true{else/}false{/if}){
+		layer.confirm('更换后，正在使用旧密钥的系统会立刻连不上。确定更换吗？', function(index){ layer.close(index); create(); });
+	}else{
+		create();
+	}
+}
+function removeMonitorKey(){
+	layer.confirm('停用后，使用这把密钥的系统会立刻连不上。确定停用吗？', function(index){
+		layer.close(index);
+		monitorKey('remove', function(){ window.location.reload(); });
 	});
 }
 function updateMcpConfig(){

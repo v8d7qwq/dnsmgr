@@ -16,6 +16,7 @@ namespace {
     use app\lib\mcp\ToolRegistry;
 
     require __DIR__ . '/support/monitor.php';
+    require __DIR__ . '/../app/lib/mcp/MonitorKey.php';
     require __DIR__ . '/../app/lib/mcp/ToolRegistry.php';
 
     function request()

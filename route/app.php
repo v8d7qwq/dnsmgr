@@ -44,6 +44,7 @@ Route::group(function () {
 
     Route::post('/user/data', 'user/user_data');
     Route::post('/user/op', 'user/user_op');
+    Route::post('/user/monitorkey', 'user/monitor_key');
     Route::get('/user', 'user/user');
     
     Route::post('/log/data', 'user/log_data');

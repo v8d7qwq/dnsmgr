@@ -4,6 +4,7 @@ declare (strict_types=1);
 
 namespace app\middleware;
 
+use app\lib\mcp\MonitorKey;
 use think\facade\Db;
 
 class AuthMcp
@@ -15,6 +16,15 @@ class AuthMcp
             return $this->deny('缺少认证信息，请使用 Authorization: Bearer <uid>:<apikey>');
         }
         $token = trim(substr($auth, 7));
+        if (str_starts_with($token, MonitorKey::PREFIX)) {
+            if (!MonitorKey::verify($token)) {
+                return $this->deny('只读监控密钥无效或已停用');
+            }
+            $request->islogin = true;
+            $request->isApi = true;
+            $request->user = MonitorKey::user();
+            return $next($request);
+        }
         $parts = explode(':', $token, 2);
         if (count($parts) !== 2 || !ctype_digit($parts[0]) || $parts[1] === '') {
             return $this->deny('认证信息格式错误，应为 <uid>:<apikey>');

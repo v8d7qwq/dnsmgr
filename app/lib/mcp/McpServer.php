@@ -24,7 +24,8 @@ class McpServer
         }
 
         if (array_is_list($payload)) {
-            if (empty($payload)) {
+            // 只读监控密钥一次请求只能读一次，避免批量请求拖垮数据库
+            if (empty($payload) || MonitorKey::active()) {
                 return $this->error(null, -32600, 'Invalid Request');
             }
             $responses = [];
@@ -65,6 +66,9 @@ class McpServer
                     $result = ['tools' => $this->registry->listTools()];
                     break;
                 case 'tools/call':
+                    if ($isNotification && MonitorKey::active()) {
+                        return null;
+                    }
                     $name = $params['name'] ?? null;
                     if (!is_string($name) || $name === '') {
                         return $isNotification ? null : $this->error($id, -32602, 'Invalid params: name is required');
